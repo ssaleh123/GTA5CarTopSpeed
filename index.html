@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GTA V Car Speed Finder</title>
+<style>
+  body { background: black; color: white; font-family: Arial, sans-serif; text-align: center; padding: 30px; }
+  input {
+    width: 80%; padding: 12px; font-size: 16px; border-radius: 5px;
+    border: none; margin-bottom: 15px;
+  }
+  button {
+    padding: 10px 20px; font-size: 18px; cursor: pointer;
+    background: blue; color: white; border: none; border-radius: 5px;
+  }
+  #result { margin-top: 30px; font-size: 18px; white-space: pre-line; }
+</style>
+</head>
+<body>
+
+<h1>GTA V Car Speed Finder</h1>
+
+<input id="carInput" placeholder="Type a GTA V car name (ex: Entity XXR)">
+<br>
+<button onclick="identifyCar()">Find Top Speed</button>
+
+<div id="result"></div>
+
+<script>
+const WORKER_URL = "https://plain-dream-70da.samrules588.workers.dev/"; // Your Worker URL
+
+async function identifyCar() {
+  const car = document.getElementById("carInput").value.trim();
+  if (!car) {
+    document.getElementById("result").textContent = "Please type a car name.";
+    return;
+  }
+
+  document.getElementById("result").textContent = "Looking up top speed...";
+
+  const messages = [
+    {
+      role: "system",
+      content: `
+You are a strict JSON-only GTA V car database engine.
+
+TASK:
+Given a GTA V car (even misspelled or partial), you must:
+1. Identify the correct official vehicle name from GTA V / GTA Online.
+2. Return the top speed from in-game performance tests (not stats dial).
+3. Output ONLY this JSON:
+{
+  "inputCar": "",
+  "correctName": "",
+  "topSpeedMph": 0,
+  "topSpeedKph": 0,
+  "class": "",
+  "gameSource": "GTA V / GTA Online",
+  "confidence": 0.0
+}
+
+RULES:
+- topSpeedMph must be the real tested top speed (e.g., Broughy1322 data).
+- ALWAYS output only valid JSON.
+- No explanations, no markdown, no comments.
+      `
+    },
+    {
+      role: "user",
+      content: `Find this GTA 5 car: "${car}"`
+    }
+  ];
+
+  try {
+    const res = await fetch(WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "gpt-4o-mini",
+        messages,
+        temperature: 0
+      })
+    });
+
+    const data = await res.json();
+    const raw = data?.choices?.[0]?.message?.content?.trim() || "";
+
+    let json;
+    try {
+      json = JSON.parse(raw);
+    } catch {
+      document.getElementById("result").textContent = "Model returned invalid JSON.";
+      return;
+    }
+
+    document.getElementById("result").textContent =
+      `Name: ${json.correctName}\n` +
+      `Class: ${json.class}\n` +
+      `Top Speed: ${json.topSpeedMph} mph (${json.topSpeedKph} km/h)\n`;
+
+  } catch (err) {
+    console.error(err);
+    document.getElementById("result").textContent = "Error contacting model.";
+  }
+}
+</script>
+
+</body>
+</html>
